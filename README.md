@@ -15,7 +15,7 @@ MVP de pedidos por QR para salón, panel de comandas y alertas de atención. El 
    npm install
    ```
 
-2. Crea una base de datos PostgreSQL llamada `bravium_mesa` y copia `.env.example` a `.env`. Ajusta `DATABASE_URL` a tus credenciales y configura `NEXT_PUBLIC_APP_URL` (por ejemplo, `http://localhost:3000`).
+2. Crea una base de datos PostgreSQL llamada `bravium_mesa` y copia `.env.example` a `.env`. Ajusta `DATABASE_URL` a tus credenciales y, si necesitas forzar una URL pública local, configura `APP_URL` (por ejemplo, `http://localhost:3000`). En Vercel no es necesario exponerla al navegador.
 
 3. Genera el cliente Prisma y aplica la migración inicial:
 
@@ -94,6 +94,6 @@ Antes de aceptar restaurantes reales: aplica la migración `20261229000000_add_t
 
 ## Vercel y preparación para multitenancy
 
-La aplicación es desplegable en Vercel como un Next.js App Router. Configura `DATABASE_URL` en las variables cifradas del proyecto de Vercel; usa una conexión PostgreSQL con pool para las funciones serverless. El endpoint QR usa `NEXT_PUBLIC_APP_URL` como origen público cuando está definida y genera el enlace con el tenant. Si no está definida, usa el host recibido por Vercel. Debe ser exactamente el dominio público sin barra final (por ejemplo, `https://mesa-facil-zeta.vercel.app`); no pongas una URL antigua de Vercel ni la URL de un preview de otro despliegue. Después de cambiarla en Vercel, crea un nuevo despliegue y vuelve a descargar los QR, porque los PNG anteriores siguen conteniendo la URL antigua.
+La aplicación es desplegable en Vercel como un Next.js App Router. Configura `DATABASE_URL` en las variables cifradas del proyecto de Vercel; usa una conexión PostgreSQL con pool para las funciones serverless. El endpoint QR usa primero el host recibido por Vercel y, como respaldo, `APP_URL` si está definida. `APP_URL` debe ser exactamente el dominio público sin barra final (por ejemplo, `https://mesa-facil-zeta.vercel.app`) y no debe usar el prefijo `NEXT_PUBLIC_`. Después de cambiarla en Vercel, crea un nuevo despliegue y vuelve a descargar los QR, porque los PNG anteriores siguen conteniendo la URL antigua.
 
 Antes de operar varios restaurantes reales, añade y prueba también aislamiento a nivel de base de datos (RLS), dominios personalizados si los necesitas y una invitación/onboarding de usuarios por tenant. El polling de 3 segundos sirve para un MVP pequeño; al crecer la cantidad de cocinas/clientes, conviene mover eventos a un servicio de tiempo real/pub-sub en lugar de aumentar el sondeo a la base de datos.

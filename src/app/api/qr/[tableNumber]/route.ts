@@ -18,12 +18,12 @@ export async function GET(request: NextRequest, context: RouteContext) {
   if (!table || !table.active) {
     return NextResponse.json({ error: "Mesa no encontrada o inactiva." }, { status: 404 });
   }
-  const configuredBaseUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+  const configuredBaseUrl = process.env.APP_URL?.trim().replace(/\/$/, "");
   const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
   const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   const host = forwardedHost || request.headers.get("host");
   const protocol = forwardedProto?.endsWith(":") ? forwardedProto : forwardedProto ? `${forwardedProto}:` : (host?.includes("localhost") ? "http:" : "https:");
-  const baseUrl = configuredBaseUrl || (host ? `${protocol}//${host}` : null);
+  const baseUrl = host ? `${protocol}//${host}` : configuredBaseUrl;
   if (!baseUrl) {
     return NextResponse.json({ error: "No se pudo determinar la URL pública de la aplicación." }, { status: 500 });
   }
