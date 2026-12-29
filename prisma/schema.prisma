@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum AlertType {
+  CALL_WAITER
+  REQUEST_BILL
+}
+
+enum AlertStatus {
+  ACTIVE
+  RESOLVED
+}
+
+model Table {
+  id        String       @id @default(uuid()) @db.Uuid
+  tenantId  String       @map("tenant_id") @db.Uuid
+  number    Int
+  label     String
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now()) @map("created_at")
+  orders    Order[]
+  alerts    TableAlert[]
+  tenant    Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, number])
+  @@map("tables")
+}
+
+model Category {
+  id        String     @id @default(uuid()) @db.Uuid
+  tenantId  String     @map("tenant_id") @db.Uuid
+  name      String
+  sortOrder Int        @default(0) @map("sort_order")
+  items     MenuItem[]
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, name])
+  @@map("categories")
+}
+
+model MenuItem {
+  id          String      @id @default(uuid()) @db.Uuid
+  tenantId    String      @map("tenant_id") @db.Uuid
+  categoryId  String      @map("category_id") @db.Uuid
+  name        String
+  description String?
+  price       Decimal     @db.Decimal(10, 2)
+  imageUrl    String?     @map("image_url")
+  available   Boolean     @default(true)
+  createdAt   DateTime    @default(now()) @map("created_at")
+  category    Category    @relation(fields: [categoryId], references: [id])
+  orderItems  OrderItem[]
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("menu_items")
+}
+
+model Order {
+  id           String      @id @default(uuid()) @db.Uuid
+  tenantId     String      @map("tenant_id") @db.Uuid
+  tableId      String      @map("table_id") @db.Uuid
+  customerName String?     @map("customer_name")
+  status       OrderStatus @default(PENDING)
+  total        Decimal     @db.Decimal(10, 2)
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  table        Table       @relation(fields: [tableId], references: [id])
+  items        OrderItem[]
+  tenant       Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  orderId    String   @map("order_id") @db.Uuid
+  menuItemId String   @map("menu_item_id") @db.Uuid
+  quantity   Int
+  unitPrice  Decimal  @map("unit_price") @db.Decimal(10, 2)
+  notes      String?
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+
+  @@map("order_items")
+}
+
+model TableAlert {
+  id        String      @id @default(uuid()) @db.Uuid
+  tenantId  String      @map("tenant_id") @db.Uuid
+  tableId   String      @map("table_id") @db.Uuid
+  type      AlertType
+  status    AlertStatus @default(ACTIVE)
+  createdAt DateTime    @default(now()) @map("created_at")
+  table     Table       @relation(fields: [tableId], references: [id])
+  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("table_alerts")
+}
+
+model Tenant {
+  id         String       @id @default(uuid()) @db.Uuid
+  name       String
+  slug       String       @unique
+  active     Boolean      @default(true)
+  createdAt  DateTime     @default(now()) @map("created_at")
+  tables     Table[]
+  categories Category[]
+  menuItems  MenuItem[]
+  orders     Order[]
+  alerts     TableAlert[]
+  users      TenantUser[]
+
+  @@map("tenants")
+}
+
+model TenantUser {
+  id           String          @id @default(uuid()) @db.Uuid
+  tenantId     String          @map("tenant_id") @db.Uuid
+  email        String
+  passwordHash String          @map("password_hash")
+  role         TenantUserRole  @default(ADMIN)
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now()) @map("created_at")
+  tenant       Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessions     TenantSession[]
+
+  @@unique([tenantId, email])
+  @@map("tenant_users")
+}
+
+model TenantSession {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  tokenHash String     @unique @map("token_hash")
+  expiresAt DateTime   @map("expires_at")
+  createdAt DateTime   @default(now()) @map("created_at")
+  user      TenantUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_sessions")
+}
+
+enum TenantUserRole {
+  ADMIN
+  MANAGER
+  KITCHEN
+}

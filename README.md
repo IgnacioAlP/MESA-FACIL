@@ -1,0 +1,88 @@
+# Mesa Fácil by Bravium
+
+MVP de pedidos por QR para salón, panel de comandas y alertas de atención. El cliente no necesita registrarse ni instalar la aplicación.
+
+## Requisitos
+
+- Node.js 20.9 o posterior y npm
+- PostgreSQL 14 o posterior
+
+## Instalación y ejecución
+
+1. Instala las dependencias:
+
+   ```bash
+   npm install
+   ```
+
+2. Crea una base de datos PostgreSQL llamada `bravium_mesa` y copia `.env.example` a `.env`. Ajusta `DATABASE_URL` a tus credenciales y configura `NEXT_PUBLIC_APP_URL` (por ejemplo, `http://localhost:3000`).
+
+3. Genera el cliente Prisma y aplica la migración inicial:
+
+   ```bash
+   npx prisma generate
+   npx prisma migrate dev --name init
+   ```
+
+4. Carga datos de demostración (4 categorías, 10 productos y 6 mesas):
+
+   ```bash
+   npm run db:seed
+   ```
+
+5. Inicia el servidor:
+
+   ```bash
+   npm run dev
+   ```
+
+Abre `http://localhost:3000`. Un flujo de prueba: entra a `/mesa-facil/login`, usa `admin@mesafacil.local` con la contraseña de `DEMO_ADMIN_PASSWORD`, descarga el QR de una mesa en `/mesa-facil/admin`, abre su enlace `/mesa-facil/mesa/1`, agrega productos y envía el pedido; en `/mesa-facil/cocina` activa el sonido desde el botón para oír nuevos pedidos/alertas. El tablero consulta pedidos y alertas cada 3 segundos.
+
+## Vistas y API
+
+- `/mesa/[tableNumber]`: menú mobile-first, cantidades/notas, carrito, pedidos y solicitudes de atención/cuenta.
+- `/cocina`: tablero de comandas por estado y alertas activas; las comandas se pueden avanzar de pendientes a preparación y listas.
+- `/admin`: generación/descarga/impresión de QR, alta de mesas y gestión rápida de menú.
+- `/api/menu`, `/api/menu/items`, `/api/menu/categories`
+- `/api/tables`, `/api/orders`, `/api/orders/[id]/status`
+- `/api/alerts`, `/api/alerts/[id]/resolve`, `/api/qr/[tableNumber]`
+
+Los payloads de escritura se validan con Zod. El servidor obtiene precios vigentes desde PostgreSQL y calcula el total; nunca usa importes enviados por el navegador. La eliminación de productos del menú es lógica para conservar el historial de comandas. Prisma mantiene el esquema PostgreSQL en `prisma/schema.prisma` y el seed repetible en `prisma/seed.ts`.
+
+## Estructura principal
+
+```text
+prisma/
+  schema.prisma
+  seed.ts
+public/
+  bravium-icon.svg
+  service-worker.js
+src/
+  app/                 Rutas App Router y Route Handlers
+  components/          Experiencias de cliente, cocina y administración
+  lib/                 Prisma, validación y utilidades
+```
+
+## Modelo multitenant
+
+El proyecto ahora separa datos por restaurante mediante `tenantId`. Las URLs públicas y operativas usan un slug:
+
+- `/[tenantSlug]/mesa/[tableNumber]`
+- `/[tenantSlug]/cocina`
+- `/[tenantSlug]/admin`
+- `/[tenantSlug]/login`
+
+El seed crea el tenant demo `mesa-facil`, los datos iniciales y el usuario `admin@mesafacil.local`. La contraseña se toma de `DEMO_ADMIN_PASSWORD` (por defecto solo para desarrollo: `MesaFacil2026!`); cámbiala antes de desplegar.
+
+Los endpoints públicos requieren `tenant` en la URL o el encabezado `x-tenant-slug`. Las consultas y escrituras de pedidos, mesas, menú y alertas filtran por tenant. Las mutaciones administrativas exigen una sesión firmada en una cookie HTTP-only y verifican que el usuario pertenezca al tenant.
+
+Al solicitar la cuenta, la alerta activa de esa mesa incluye sus pedidos no cancelados y el total acumulado. El endpoint protegido `/api/bills/[tableNumber]?tenant=[tenantSlug]` devuelve el detalle de cada pedido y el total a cobrar para una mesa. El resumen se vuelve a calcular desde PostgreSQL en cada consulta; no se confía en un total enviado por el cliente.
+
+Antes de aceptar restaurantes reales: aplica la migración `20261229000000_add_tenants`, configura HTTPS, rota las credenciales demo y añade políticas RLS/defensa a nivel PostgreSQL si varias aplicaciones acceden directamente a la base. No reutilices la sesión ni un tenant arbitrario enviado por el cliente como autoridad.
+
+## Vercel y preparación para multitenancy
+
+La aplicación es desplegable en Vercel como un Next.js App Router. Configura `DATABASE_URL` y `NEXT_PUBLIC_APP_URL` en las variables cifradas del proyecto de Vercel; usa una conexión PostgreSQL con pool para las funciones serverless. Aplica migraciones con `npx prisma migrate deploy` como paso de despliegue y ejecuta el seed solo para preparar datos de demostración, no en cada build.
+
+Antes de operar varios restaurantes reales, añade y prueba también aislamiento a nivel de base de datos (RLS), dominios personalizados si los necesitas y una invitación/onboarding de usuarios por tenant. El polling de 3 segundos sirve para un MVP pequeño; al crecer la cantidad de cocinas/clientes, conviene mover eventos a un servicio de tiempo real/pub-sub en lugar de aumentar el sondeo a la base de datos.
