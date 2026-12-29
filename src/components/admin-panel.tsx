@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Download, Plus, Printer, QrCode, Utensils, X } from "lucide-react";
+import { Download, Plus, Printer, QrCode, Users, Utensils, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Button, Card, Input, Textarea } from "@/components/ui";
 import { money } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { money } from "@/lib/utils";
 type Table = { id: string; number: number; label: string; active: boolean };
 type Item = { id: string; categoryId: string; name: string; description: string | null; price: string; imageUrl: string | null; available: boolean };
 type Category = { id: string; name: string; sortOrder: number; items: Item[] };
+type TenantUser = { id: string; email: string; role: "ADMIN" | "MANAGER" | "KITCHEN" | "WAITER"; active: boolean; createdAt: string };
 
 async function readJson(response: Response) {
   const data = await response.json();
@@ -16,7 +17,7 @@ async function readJson(response: Response) {
   return data;
 }
 
-export function AdminPanel({ tenantSlug }: { tenantSlug: string }) {
+export function AdminPanel({ tenantSlug, role }: { tenantSlug: string; role: string }) {
   const [tables, setTables] = useState<Table[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [tableNumber, setTableNumber] = useState("");
@@ -26,6 +27,10 @@ export function AdminPanel({ tenantSlug }: { tenantSlug: string }) {
   const [itemPrice, setItemPrice] = useState("");
   const [itemCategory, setItemCategory] = useState("");
   const [busy, setBusy] = useState(false);
+  const [users, setUsers] = useState<TenantUser[]>([]);
+  const [userEmail, setUserEmail] = useState("");
+  const [userPassword, setUserPassword] = useState("");
+  const [userRole, setUserRole] = useState<TenantUser["role"]>("WAITER");
 
   const refresh = useCallback(async () => {
     const [tableResponse, menuResponse] = await Promise.all([
@@ -41,6 +46,51 @@ export function AdminPanel({ tenantSlug }: { tenantSlug: string }) {
   useEffect(() => {
     refresh().catch((error: unknown) => toast.error(error instanceof Error ? error.message : "No se pudo cargar administración."));
   }, [refresh]);
+
+  useEffect(() => {
+    if (role !== "ADMIN") return;
+    fetch(`/api/users?tenant=${encodeURIComponent(tenantSlug)}`, { cache: "no-store" })
+      .then(readJson)
+      .then((loadedUsers: TenantUser[]) => setUsers(loadedUsers))
+      .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "No se pudieron cargar los usuarios."));
+  }, [role, tenantSlug]);
+
+  async function addUser(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/users?tenant=${encodeURIComponent(tenantSlug)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: userEmail, password: userPassword, role: userRole }),
+      });
+      const user = await readJson(response) as TenantUser;
+      setUsers((current) => [...current, user]);
+      setUserEmail("");
+      setUserPassword("");
+      setUserRole("WAITER");
+      toast.success("Usuario creado");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo crear el usuario.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateUser(user: TenantUser, patch: Partial<Pick<TenantUser, "role" | "active">>) {
+    try {
+      const response = await fetch(`/api/users/${user.id}?tenant=${encodeURIComponent(tenantSlug)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const updated = await readJson(response) as TenantUser;
+      setUsers((current) => current.map((currentUser) => currentUser.id === updated.id ? updated : currentUser));
+      toast.success("Usuario actualizado");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo actualizar el usuario.");
+    }
+  }
 
   async function createTable(number: number, label?: string) {
     const response = await fetch(`/api/tables?tenant=${encodeURIComponent(tenantSlug)}`, {
@@ -222,6 +272,34 @@ export function AdminPanel({ tenantSlug }: { tenantSlug: string }) {
             </div>
           </div>
         </section>
+
+        {role === "ADMIN" && (
+          <section className="no-print mt-10">
+            <div className="mb-4 flex items-center gap-2"><Users size={20} className="text-olive" /><div><h3 className="text-xl font-semibold">Usuarios del restaurante</h3><p className="text-sm text-ink/55">Asigna permisos de administración, cocina o mozo.</p></div></div>
+            <Card className="p-5">
+              <form onSubmit={addUser} className="grid gap-3 sm:grid-cols-[1fr_1fr_160px_auto]">
+                <Input type="email" required maxLength={254} placeholder="Correo" value={userEmail} onChange={(event) => setUserEmail(event.target.value)} />
+                <Input type="password" required minLength={8} maxLength={200} placeholder="Contraseña temporal" value={userPassword} onChange={(event) => setUserPassword(event.target.value)} />
+                <select className="min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm" value={userRole} onChange={(event) => setUserRole(event.target.value as TenantUser["role"])}>
+                  <option value="ADMIN">Administrador</option><option value="MANAGER">Encargado</option><option value="KITCHEN">Cocina</option><option value="WAITER">Mozo</option>
+                </select>
+                <Button type="submit" disabled={busy}><Plus size={16} />Crear</Button>
+              </form>
+              <div className="mt-5 space-y-2">
+                {users.map((user) => (
+                  <div key={user.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-black/10 p-3">
+                    <div className="min-w-52 flex-1"><p className="font-semibold">{user.email}</p><p className="text-xs text-ink/50">{user.active ? "Cuenta activa" : "Cuenta desactivada"}</p></div>
+                    <select aria-label={`Rol de ${user.email}`} className="min-h-10 rounded-xl border border-black/15 bg-white px-3 text-sm" value={user.role} onChange={(event) => void updateUser(user, { role: event.target.value as TenantUser["role"] })}>
+                      <option value="ADMIN">Administrador</option><option value="MANAGER">Encargado</option><option value="KITCHEN">Cocina</option><option value="WAITER">Mozo</option>
+                    </select>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={user.active} onChange={(event) => void updateUser(user, { active: event.target.checked })} className="size-4 accent-olive" />Activo</label>
+                  </div>
+                ))}
+                {!users.length && <p className="text-sm text-ink/50">No hay usuarios registrados.</p>}
+              </div>
+            </Card>
+          </section>
+        )}
 
         <section className="qr-print-grid hidden print:grid">
           {tables.map((table) => <article key={table.id} className="qr-print-card flex flex-col items-center justify-center border border-black p-5 text-center">

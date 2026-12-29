@@ -54,7 +54,7 @@ function timeLabel(createdAt: string) {
   return new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit" }).format(new Date(createdAt));
 }
 
-export function KitchenBoard({ tenantSlug }: { tenantSlug: string }) {
+export function KitchenBoard({ tenantSlug, role }: { tenantSlug: string; role: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [now, setNow] = useState(Date.now());
@@ -192,9 +192,9 @@ export function KitchenBoard({ tenantSlug }: { tenantSlug: string }) {
                       <div className="my-3 border-t border-black/10 pt-3">
                         {order.items.map((item) => <div key={item.id} className="mb-3 last:mb-0"><p className="font-semibold"><span className="mr-2 inline-flex size-6 items-center justify-center rounded-md bg-black/5 text-sm">{item.quantity}</span>{item.menuItem.name}</p>{item.notes && <p className="ml-8 mt-1 rounded-lg bg-[#f4dba4] px-2.5 py-1.5 text-sm font-semibold">Nota: {item.notes}</p>}</div>)}
                       </div>
-                      {order.status === "PENDING" && <Button className="w-full" onClick={() => void changeOrderStatus(order, "PREPARING")}>Empezar<ChevronRightIcon /></Button>}
-                      {order.status === "PREPARING" && <Button className="w-full bg-emerald-700 hover:bg-emerald-800" onClick={() => void changeOrderStatus(order, "READY")}><CircleCheck size={17} />Marcar como listo</Button>}
-                      {order.status === "READY" && <Button className="w-full bg-emerald-700 hover:bg-emerald-800" onClick={() => void changeOrderStatus(order, "DELIVERED")}><Check size={17} />Entregado</Button>}
+                      {role !== "WAITER" && order.status === "PENDING" && <Button className="w-full" onClick={() => void changeOrderStatus(order, "PREPARING")}>Empezar<ChevronRightIcon /></Button>}
+                      {role !== "WAITER" && order.status === "PREPARING" && <Button className="w-full bg-emerald-700 hover:bg-emerald-800" onClick={() => void changeOrderStatus(order, "READY")}><CircleCheck size={17} />Marcar como listo</Button>}
+                      {role !== "WAITER" && order.status === "READY" && <Button className="w-full bg-emerald-700 hover:bg-emerald-800" onClick={() => void changeOrderStatus(order, "DELIVERED")}><Check size={17} />Entregado</Button>}
                     </Card>;
                   })}
                   {!sectionOrders.length && <p className="py-12 text-center text-sm text-white/30">{loading ? "Cargando…" : "Sin comandas"}</p>}

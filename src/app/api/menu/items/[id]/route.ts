@@ -2,14 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { menuItemPatchSchema, uuidSchema } from "@/lib/validation";
 import { requireTenantFromRequest, tenantApiError } from "@/lib/tenant";
-import { requireAdminSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
   const tenant = await requireTenantFromRequest(request);
   if (!tenant) return tenantApiError();
-  if (!(await requireAdminSession(request, tenant.id))) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  if (!(await requireRole(request, tenant.id, ["ADMIN", "MANAGER"]))) return NextResponse.json({ error: "No autorizado." }, { status: 403 });
   const { id } = await context.params;
   if (!uuidSchema.safeParse(id).success) {
     return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
@@ -32,7 +32,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 export async function DELETE(request: NextRequest, context: RouteContext) {
   const tenant = await requireTenantFromRequest(request);
   if (!tenant) return tenantApiError();
-  if (!(await requireAdminSession(request, tenant.id))) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  if (!(await requireRole(request, tenant.id, ["ADMIN", "MANAGER"]))) return NextResponse.json({ error: "No autorizado." }, { status: 403 });
   const { id } = await context.params;
   if (!uuidSchema.safeParse(id).success) {
     return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });

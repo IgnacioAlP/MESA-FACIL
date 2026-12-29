@@ -24,6 +24,25 @@ async function main() {
     },
   });
 
+  const demoUsers = [
+    { email: "cocina@mesafacil.local", password: process.env.DEMO_KITCHEN_PASSWORD || "CocinaDemo2026!", role: "KITCHEN" as const },
+    { email: "mozo@mesafacil.local", password: process.env.DEMO_WAITER_PASSWORD || "MozoDemo2026!", role: "WAITER" as const },
+  ];
+  for (const account of demoUsers) {
+    const accountSalt = randomBytes(16).toString("hex");
+    const accountHash = `${accountSalt}:${scryptSync(account.password, accountSalt, 64).toString("hex")}`;
+    await prisma.tenantUser.upsert({
+      where: { tenantId_email: { tenantId: tenant.id, email: account.email } },
+      update: { passwordHash: accountHash, role: account.role, active: true },
+      create: {
+        tenantId: tenant.id,
+        email: account.email,
+        passwordHash: accountHash,
+        role: account.role,
+      },
+    });
+  }
+
   const categories = [
     { name: "Entradas", sortOrder: 1 },
     { name: "Fondos", sortOrder: 2 },

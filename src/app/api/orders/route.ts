@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { orderCreateSchema } from "@/lib/validation";
 import { requireTenantFromRequest, tenantApiError } from "@/lib/tenant";
-import { requireAdminSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   const tenant = await requireTenantFromRequest(request);
   if (!tenant) return tenantApiError();
-  if (!(await requireAdminSession(request, tenant.id))) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  if (!(await requireRole(request, tenant.id, ["ADMIN", "MANAGER", "KITCHEN", "WAITER"]))) {
+    return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  }
   const orders = await prisma.order.findMany({
     where: { tenantId: tenant.id, status: { in: ["PENDING", "PREPARING", "READY"] } },
     orderBy: { createdAt: "asc" },

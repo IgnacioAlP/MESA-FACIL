@@ -24,7 +24,9 @@ export default function TenantLoginPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "No se pudo iniciar sesión.");
-      router.replace(`/${params.tenantSlug}/admin`);
+      router.replace(result.role === "KITCHEN" || result.role === "WAITER"
+        ? `/${params.tenantSlug}/cocina`
+        : `/${params.tenantSlug}/admin`);
       router.refresh();
     } catch (submissionError) {
       setError(submissionError instanceof Error ? submissionError.message : "No se pudo iniciar sesión.");

@@ -18,9 +18,14 @@ export async function GET(request: NextRequest, context: RouteContext) {
   if (!table || !table.active) {
     return NextResponse.json({ error: "Mesa no encontrada o inactiva." }, { status: 404 });
   }
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const configuredBaseUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || request.headers.get("host");
+  const protocol = forwardedProto?.endsWith(":") ? forwardedProto : forwardedProto ? `${forwardedProto}:` : (host?.includes("localhost") ? "http:" : "https:");
+  const baseUrl = (host ? `${protocol}//${host}` : null) || configuredBaseUrl;
   if (!baseUrl) {
-    return NextResponse.json({ error: "Falta configurar NEXT_PUBLIC_APP_URL." }, { status: 500 });
+    return NextResponse.json({ error: "No se pudo determinar la URL pública de la aplicación." }, { status: 500 });
   }
   const image = await QRCode.toBuffer(`${baseUrl.replace(/\/$/, "")}/${tenant.slug}/mesa/${table.number}`, {
     type: "png",

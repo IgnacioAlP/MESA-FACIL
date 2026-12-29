@@ -19,7 +19,11 @@ export default function LoginPage() {
     void fetch(`/api/auth/session?tenant=${encodeURIComponent(DEMO_TENANT_SLUG)}`, { cache: "no-store" })
       .then((response) => response.json())
       .then((session) => {
-        if (active && session.authenticated) router.replace(`/${DEMO_TENANT_SLUG}/admin`);
+        if (active && session.authenticated) {
+          router.replace(session.role === "KITCHEN" || session.role === "WAITER"
+            ? `/${DEMO_TENANT_SLUG}/cocina`
+            : `/${DEMO_TENANT_SLUG}/admin`);
+        }
       })
       .catch(() => undefined);
     return () => { active = false; };

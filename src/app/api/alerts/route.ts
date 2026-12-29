@@ -2,13 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { alertCreateSchema } from "@/lib/validation";
 import { requireTenantFromRequest, tenantApiError } from "@/lib/tenant";
-import { requireAdminSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { getTableBill } from "@/lib/bill";
 
 export async function GET(request: NextRequest) {
   const tenant = await requireTenantFromRequest(request);
   if (!tenant) return tenantApiError();
-  if (!(await requireAdminSession(request, tenant.id))) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  if (!(await requireRole(request, tenant.id, ["ADMIN", "MANAGER", "KITCHEN", "WAITER"]))) {
+    return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  }
   const alerts = await prisma.tableAlert.findMany({
     where: { tenantId: tenant.id, status: "ACTIVE" },
     orderBy: { createdAt: "asc" },

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { getTableBill } from "@/lib/bill";
 import { tableNumberSchema } from "@/lib/validation";
 import { requireTenantFromRequest, tenantApiError } from "@/lib/tenant";
@@ -10,7 +10,7 @@ type RouteContext = { params: Promise<{ tableNumber: string }> };
 export async function GET(request: NextRequest, context: RouteContext) {
   const tenant = await requireTenantFromRequest(request);
   if (!tenant) return tenantApiError();
-  if (!(await requireAdminSession(request, tenant.id))) {
+  if (!(await requireRole(request, tenant.id, ["ADMIN", "MANAGER", "WAITER"]))) {
     return NextResponse.json({ error: "No autorizado." }, { status: 401 });
   }
   const { tableNumber: rawNumber } = await context.params;

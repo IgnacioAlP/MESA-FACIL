@@ -77,12 +77,23 @@ El seed crea el tenant demo `mesa-facil`, los datos iniciales y el usuario `admi
 
 Los endpoints públicos requieren `tenant` en la URL o el encabezado `x-tenant-slug`. Las consultas y escrituras de pedidos, mesas, menú y alertas filtran por tenant. Las mutaciones administrativas exigen una sesión firmada en una cookie HTTP-only y verifican que el usuario pertenezca al tenant.
 
+### Usuarios y roles
+
+Un administrador puede crear usuarios desde **Usuarios del restaurante** en `/[tenantSlug]/admin`. Los roles disponibles son:
+
+- `ADMIN`: administra usuarios, mesas, menú y operaciones de cocina/mozo.
+- `MANAGER`: operación de mesas, menú y cocina; no gestiona usuarios.
+- `KITCHEN`: accede al KDS y puede cambiar estados de pedidos. No modifica menú/mesas ni gestiona usuarios.
+- `WAITER`: accede al KDS para ver pedidos y cuentas, resolver alertas y consultar totales. No cambia estados de pedidos ni modifica configuración.
+
+El seed demo crea además `cocina@mesafacil.local` y `mozo@mesafacil.local`. Sus contraseñas se toman de `DEMO_KITCHEN_PASSWORD` y `DEMO_WAITER_PASSWORD`; cámbialas antes de desplegar. Los usuarios pueden desactivarse desde el panel y una cuenta no puede desactivar su propia sesión.
+
 Al solicitar la cuenta, la alerta activa de esa mesa incluye sus pedidos no cancelados y el total acumulado. El endpoint protegido `/api/bills/[tableNumber]?tenant=[tenantSlug]` devuelve el detalle de cada pedido y el total a cobrar para una mesa. El resumen se vuelve a calcular desde PostgreSQL en cada consulta; no se confía en un total enviado por el cliente.
 
 Antes de aceptar restaurantes reales: aplica la migración `20261229000000_add_tenants`, configura HTTPS, rota las credenciales demo y añade políticas RLS/defensa a nivel PostgreSQL si varias aplicaciones acceden directamente a la base. No reutilices la sesión ni un tenant arbitrario enviado por el cliente como autoridad.
 
 ## Vercel y preparación para multitenancy
 
-La aplicación es desplegable en Vercel como un Next.js App Router. Configura `DATABASE_URL` y `NEXT_PUBLIC_APP_URL` en las variables cifradas del proyecto de Vercel; usa una conexión PostgreSQL con pool para las funciones serverless. Aplica migraciones con `npx prisma migrate deploy` como paso de despliegue y ejecuta el seed solo para preparar datos de demostración, no en cada build.
+La aplicación es desplegable en Vercel como un Next.js App Router. Configura `DATABASE_URL` en las variables cifradas del proyecto de Vercel; usa una conexión PostgreSQL con pool para las funciones serverless. El endpoint QR usa primero el host recibido por Vercel y genera el enlace con el tenant. `NEXT_PUBLIC_APP_URL` es opcional y se usa como respaldo; si se define, debe ser exactamente el dominio público sin barra final (por ejemplo, `https://mesa-facil-zeta.vercel.app`). Aplica migraciones con `npx prisma migrate deploy` como paso de despliegue y ejecuta el seed solo para preparar datos de demostración, no en cada build.
 
 Antes de operar varios restaurantes reales, añade y prueba también aislamiento a nivel de base de datos (RLS), dominios personalizados si los necesitas y una invitación/onboarding de usuarios por tenant. El polling de 3 segundos sirve para un MVP pequeño; al crecer la cantidad de cocinas/clientes, conviene mover eventos a un servicio de tiempo real/pub-sub en lugar de aumentar el sondeo a la base de datos.

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { menuItemPatchSchema, menuItemSchema, uuidSchema } from "@/lib/validation";
 import { z } from "zod";
 import { requireTenantFromRequest, tenantApiError } from "@/lib/tenant";
-import { requireAdminSession } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 
 const itemUpdateSchema = z.object({ id: uuidSchema, data: menuItemPatchSchema });
 const itemDeleteSchema = z.object({ id: uuidSchema });
@@ -11,7 +11,7 @@ const itemDeleteSchema = z.object({ id: uuidSchema });
 export async function POST(request: NextRequest) {
   const tenant = await requireTenantFromRequest(request);
   if (!tenant) return tenantApiError();
-  if (!(await requireAdminSession(request, tenant.id))) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  if (!(await requireRole(request, tenant.id, ["ADMIN", "MANAGER"]))) return NextResponse.json({ error: "No autorizado." }, { status: 403 });
   const parsed = menuItemSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json({ error: "Datos del plato inválidos.", details: parsed.error.flatten() }, { status: 400 });

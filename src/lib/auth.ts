@@ -56,7 +56,40 @@ export async function requireAdminSession(request: NextRequest, tenantId: string
   return session.user;
 }
 
+export async function requireSession(request: NextRequest, tenantId: string) {
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const session = await prisma.tenantSession.findUnique({
+    where: { tokenHash: sessionTokenHash(token) },
+    include: { user: true },
+  });
+  if (!session || session.expiresAt <= new Date() || !session.user.active || session.user.tenantId !== tenantId) {
+    return null;
+  }
+  return session.user;
+}
+
+export async function requireRole(request: NextRequest, tenantId: string, roles: string[]) {
+  const user = await requireSession(request, tenantId);
+  if (!user || !roles.includes(user.role)) return null;
+  return user;
+}
+
 export async function requireAdminSessionForTenant(tenantId: string) {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const session = await prisma.tenantSession.findUnique({
+    where: { tokenHash: sessionTokenHash(token) },
+    include: { user: true },
+  });
+  if (!session || session.expiresAt <= new Date() || !session.user.active || session.user.tenantId !== tenantId) {
+    return null;
+  }
+  return session.user;
+}
+
+export async function requireSessionForTenant(tenantId: string) {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
