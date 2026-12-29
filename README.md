@@ -36,7 +36,7 @@ MVP de pedidos por QR para salón, panel de comandas y alertas de atención. El 
    npm run dev
    ```
 
-Abre `http://localhost:3000`. Un flujo de prueba: entra a `/mesa-facil/login`, usa `admin@mesafacil.local` con la contraseña de `DEMO_ADMIN_PASSWORD`, descarga el QR de una mesa en `/mesa-facil/admin`, abre su enlace `/mesa-facil/mesa/1`, agrega productos y envía el pedido; en `/mesa-facil/cocina` activa el sonido desde el botón para oír nuevos pedidos/alertas. El tablero consulta pedidos y alertas cada 3 segundos.
+Abre `http://localhost:3000`; la raíz es el inicio de sesión del tenant demo. Usa `admin@mesafacil.local` con la contraseña de `DEMO_ADMIN_PASSWORD`. Después de autenticarte entrarás a `/mesa-facil/admin`, desde donde puedes descargar el QR de una mesa, abrir su enlace `/mesa-facil/mesa/1`, agregar productos y enviar el pedido; en `/mesa-facil/cocina` activa el sonido desde el botón para oír nuevos pedidos/alertas. El tablero consulta pedidos y alertas cada 3 segundos.
 
 ## Vistas y API
 
