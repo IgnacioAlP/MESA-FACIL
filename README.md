@@ -86,7 +86,17 @@ Un administrador puede crear usuarios desde **Usuarios del restaurante** en `/[t
 - `KITCHEN`: accede al KDS y puede cambiar estados de pedidos. No modifica menú/mesas ni gestiona usuarios.
 - `WAITER`: accede al KDS para ver pedidos y cuentas, resolver alertas y consultar totales. No cambia estados de pedidos ni modifica configuración.
 
-El seed demo crea además `cocina@mesafacil.local` y `mozo@mesafacil.local`. Sus contraseñas se toman de `DEMO_KITCHEN_PASSWORD` y `DEMO_WAITER_PASSWORD`; cámbialas antes de desplegar. Los usuarios pueden desactivarse desde el panel y una cuenta no puede desactivar su propia sesión.
+El seed demo crea además `cocina@mesafacil.local` y `mozo@mesafacil.local`. Sus contraseñas se toman obligatoriamente de `DEMO_KITCHEN_PASSWORD` y `DEMO_WAITER_PASSWORD`; configura valores únicos antes de ejecutar el seed. Los usuarios pueden desactivarse desde el panel y una cuenta no puede desactivar su propia sesión.
+
+## Crear tenants como propietario de la plataforma
+
+La cuenta propietaria se configura mediante `PLATFORM_ADMIN_EMAIL` y `PLATFORM_ADMIN_PASSWORD` y se crea con `npm run db:seed`. Esta cuenta no pertenece a ningún tenant.
+
+- Inicia sesión en `/platform/login`.
+- Desde `/platform`, crea el tenant indicando nombre, slug, correo y contraseña inicial del administrador.
+- El tenant y su usuario administrador se crean en una transacción: si falla cualquiera de los dos, no queda una creación parcial.
+- El administrador creado inicia sesión en `/<slug>/login` y accede a `/<slug>/admin`.
+- Las credenciales de plataforma no deben exponerse al frontend ni reutilizarse como cuentas de restaurante.
 
 Al solicitar la cuenta, la alerta activa de esa mesa incluye sus pedidos no cancelados y el total acumulado. El endpoint protegido `/api/bills/[tableNumber]?tenant=[tenantSlug]` devuelve el detalle de cada pedido y el total a cobrar para una mesa. El resumen se vuelve a calcular desde PostgreSQL en cada consulta; no se confía en un total enviado por el cliente.
 

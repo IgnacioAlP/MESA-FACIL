@@ -4,13 +4,26 @@ import { randomBytes, scryptSync } from "node:crypto";
 const prisma = new PrismaClient();
 
 async function main() {
+  const platformEmail = (process.env.PLATFORM_ADMIN_EMAIL || "owner@mesafacil.local").toLowerCase();
+  const platformPassword = process.env.PLATFORM_ADMIN_PASSWORD;
+  if (platformPassword) {
+    const platformSalt = randomBytes(16).toString("hex");
+    const platformHash = `${platformSalt}:${scryptSync(platformPassword, platformSalt, 64).toString("hex")}`;
+    await prisma.platformAdmin.upsert({
+      where: { email: platformEmail },
+      update: { passwordHash: platformHash, active: true },
+      create: { email: platformEmail, passwordHash: platformHash },
+    });
+  }
+
   const tenant = await prisma.tenant.upsert({
     where: { slug: "mesa-facil" },
     update: { name: "Mesa Fácil Demo", active: true },
     create: { name: "Mesa Fácil Demo", slug: "mesa-facil" },
   });
 
-  const password = process.env.DEMO_ADMIN_PASSWORD || "MesaFacil2026!";
+  const password = process.env.DEMO_ADMIN_PASSWORD;
+  if (!password) throw new Error("DEMO_ADMIN_PASSWORD es obligatorio para ejecutar el seed.");
   const salt = randomBytes(16).toString("hex");
   const passwordHash = `${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
   await prisma.tenantUser.upsert({
@@ -25,10 +38,11 @@ async function main() {
   });
 
   const demoUsers = [
-    { email: "cocina@mesafacil.local", password: process.env.DEMO_KITCHEN_PASSWORD || "CocinaDemo2026!", role: "KITCHEN" as const },
-    { email: "mozo@mesafacil.local", password: process.env.DEMO_WAITER_PASSWORD || "MozoDemo2026!", role: "WAITER" as const },
+    { email: "cocina@mesafacil.local", password: process.env.DEMO_KITCHEN_PASSWORD, role: "KITCHEN" as const },
+    { email: "mozo@mesafacil.local", password: process.env.DEMO_WAITER_PASSWORD, role: "WAITER" as const },
   ];
   for (const account of demoUsers) {
+    if (!account.password) throw new Error(`La contraseña demo de ${account.role} es obligatoria.`);
     const accountSalt = randomBytes(16).toString("hex");
     const accountHash = `${accountSalt}:${scryptSync(account.password, accountSalt, 64).toString("hex")}`;
     await prisma.tenantUser.upsert({
